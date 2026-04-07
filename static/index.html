@@ -1,0 +1,1120 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI 定时任务系统 | Cyberpunk Edition</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Orbitron:wght@400;700;900&display=swap');
+
+        :root {
+            --neon-blue: #00f3ff;
+            --neon-pink: #ff00ff;
+            --neon-purple: #bc13fe;
+            --dark-bg: #0d0d0d;
+            --glass-bg: rgba(20, 20, 30, 0.7);
+            --glass-pink: rgba(40, 10, 40, 0.85);
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'JetBrains Mono', monospace;
+            background: var(--dark-bg);
+            min-height: 100vh;
+            color: #e0e0e0;
+            overflow-x: hidden;
+        }
+
+        /* 背景网格动画 */
+        .cyber-grid {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image:
+                linear-gradient(rgba(0, 243, 255, 0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(0, 243, 255, 0.03) 1px, transparent 1px);
+            background-size: 50px 50px;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .cyber-grid::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(ellipse at center, transparent 0%, var(--dark-bg) 80%);
+        }
+
+        /* 玻璃拟态容器 */
+        .glass-panel {
+            background: var(--glass-bg);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(0, 243, 255, 0.2);
+            border-radius: 16px;
+            box-shadow:
+                0 0 40px rgba(0, 243, 255, 0.1),
+                inset 0 0 40px rgba(0, 243, 255, 0.05);
+        }
+
+        .glass-panel:hover {
+            border-color: rgba(0, 243, 255, 0.4);
+            box-shadow:
+                0 0 60px rgba(0, 243, 255, 0.15),
+                inset 0 0 60px rgba(0, 243, 255, 0.08);
+        }
+
+        /* 粉色玻璃拟态（用于对话框） */
+        .glass-pink-panel {
+            background: var(--glass-pink);
+            backdrop-filter: blur(20px);
+            border: 1px solid rgba(255, 0, 255, 0.3);
+            border-radius: 16px;
+            box-shadow:
+                0 0 40px rgba(255, 0, 255, 0.2),
+                inset 0 0 40px rgba(255, 0, 255, 0.1);
+        }
+
+        /* 霓虹文字效果 */
+        .neon-text {
+            font-family: 'Orbitron', sans-serif;
+            text-shadow:
+                0 0 10px var(--neon-blue),
+                0 0 20px var(--neon-blue),
+                0 0 40px var(--neon-blue);
+        }
+
+        .neon-text-pink {
+            font-family: 'Orbitron', sans-serif;
+            text-shadow:
+                0 0 10px var(--neon-pink),
+                0 0 20px var(--neon-pink),
+                0 0 40px var(--neon-pink);
+        }
+
+        /* 渐变边框动画 */
+        .gradient-border {
+            position: relative;
+            background: var(--glass-bg);
+            border-radius: 16px;
+        }
+
+        .gradient-border::before {
+            content: '';
+            position: absolute;
+            inset: -2px;
+            border-radius: 18px;
+            background: linear-gradient(45deg, var(--neon-blue), var(--neon-pink), var(--neon-purple));
+            z-index: -1;
+            opacity: 0.3;
+            animation: border-flow 3s linear infinite;
+        }
+
+        @keyframes border-flow {
+            0% { filter: hue-rotate(0deg); }
+            100% { filter: hue-rotate(360deg); }
+        }
+
+        /* 扫光动画 */
+        .scanline {
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(
+                90deg,
+                transparent,
+                rgba(0, 243, 255, 0.2),
+                transparent
+            );
+            animation: scan 2s linear infinite;
+        }
+
+        @keyframes scan {
+            0% { left: -100%; }
+            100% { left: 100%; }
+        }
+
+        /* 终端控制台样式 */
+        .terminal {
+            background: rgba(0, 0, 0, 0.8);
+            border: 1px solid rgba(0, 243, 255, 0.3);
+            border-radius: 8px;
+            padding: 16px;
+            font-family: 'JetBrains Mono', monospace;
+            height: 200px;
+            overflow-y: auto;
+        }
+
+        .terminal-line {
+            margin-bottom: 8px;
+            line-height: 1.6;
+            animation: fade-in 0.3s ease;
+        }
+
+        @keyframes fade-in {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .terminal-line.system { color: #888; }
+        .terminal-line.user { color: var(--neon-blue); }
+        .terminal-line.ai { color: var(--neon-pink); }
+        .terminal-line.error { color: #ff4444; }
+        .terminal-line.success { color: #00ff88; }
+
+        /* 光标闪烁效果 */
+        .cursor-blink {
+            animation: blink 1s step-end infinite;
+        }
+
+        @keyframes blink {
+            50% { opacity: 0; }
+        }
+
+        /* 按钮样式 */
+        .cyber-btn {
+            position: relative;
+            overflow: hidden;
+            transition: all 0.3s ease;
+            font-family: 'Orbitron', sans-serif;
+        }
+
+        .cyber-btn::before {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 0;
+            height: 0;
+            border-radius: 50%;
+            background: rgba(255, 255, 255, 0.2);
+            transform: translate(-50%, -50%);
+            transition: width 0.6s, height 0.6s;
+        }
+
+        .cyber-btn:hover::before {
+            width: 300px;
+            height: 300px;
+        }
+
+        .cyber-btn-primary {
+            background: linear-gradient(45deg, var(--neon-blue), var(--neon-purple));
+            color: #000;
+        }
+
+        .cyber-btn-danger {
+            background: linear-gradient(45deg, #ff4444, #ff0066);
+            color: #fff;
+        }
+
+        /* 角色选择卡片 */
+        .role-card {
+            cursor: pointer;
+            transition: all 0.3s ease;
+            border: 2px solid rgba(0, 243, 255, 0.2);
+        }
+
+        .role-card:hover {
+            transform: translateY(-5px);
+            border-color: var(--neon-blue);
+            box-shadow: 0 10px 40px rgba(0, 243, 255, 0.3);
+        }
+
+        .role-card.selected {
+            border-color: var(--neon-pink);
+            box-shadow: 0 10px 40px rgba(255, 0, 255, 0.3);
+            background: rgba(255, 0, 255, 0.1);
+        }
+
+        /* 进度条动画 */
+        .countdown-bar {
+            height: 4px;
+            background: rgba(0, 243, 255, 0.2);
+            border-radius: 2px;
+            overflow: hidden;
+        }
+
+        .countdown-progress {
+            height: 100%;
+            background: linear-gradient(90deg, var(--neon-blue), var(--neon-pink));
+            transition: width 1s linear;
+        }
+
+        /* 滚动条样式 */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: var(--neon-blue);
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: var(--neon-pink);
+        }
+
+        /* 任务卡片 */
+        .task-card {
+            animation: slide-in 0.5s ease;
+        }
+
+        @keyframes slide-in {
+            from {
+                opacity: 0;
+                transform: translateX(-20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateX(0);
+            }
+        }
+
+        /* 状态指示灯 */
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            display: inline-block;
+            margin-right: 8px;
+        }
+
+        .status-dot.pending { background: #ffaa00; box-shadow: 0 0 10px #ffaa00; }
+        .status-dot.running { background: var(--neon-blue); box-shadow: 0 0 10px var(--neon-blue); animation: pulse 1s infinite; }
+        .status-dot.completed { background: #00ff88; box-shadow: 0 0 10px #00ff88; }
+        .status-dot.failed { background: #ff4444; box-shadow: 0 0 10px #ff4444; }
+
+        @keyframes pulse {
+            50% { opacity: 0.5; }
+        }
+
+        /* === 角色核心区样式（重构版）=== */
+        .character-stage {
+            position: relative;
+            height: 70vh;
+            min-height: 500px;
+            border-radius: 20px;
+            overflow: hidden;
+            border: 2px solid rgba(255, 0, 255, 0.2);
+            box-shadow: 0 0 60px rgba(255, 0, 255, 0.15);
+        }
+
+        .character-stage.active {
+            border-color: rgba(255, 0, 255, 0.5);
+            box-shadow: 0 0 80px rgba(255, 0, 255, 0.3);
+        }
+
+        /* 立绘容器 - 大图居中 */
+        .character-portrait-container {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: radial-gradient(ellipse at center, rgba(40, 10, 40, 0.5) 0%, rgba(10, 10, 20, 0.8) 100%);
+            position: relative;
+        }
+
+        .character-portrait-container img {
+            max-height: 60vh;
+            height: auto;
+            width: auto;
+            max-width: 90%;
+            object-fit: contain;
+            filter: drop-shadow(0 0 30px rgba(255, 0, 255, 0.3));
+            transition: all 0.5s ease;
+        }
+
+        .character-portrait-container .placeholder {
+            font-size: 120px;
+            opacity: 0.2;
+            filter: grayscale(100%);
+        }
+
+        /* 置底浮动对话框 - 玻璃拟态粉色 */
+        .bottom-dialogue {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            padding: 24px 32px;
+            background: var(--glass-pink);
+            backdrop-filter: blur(20px);
+            border-top: 2px solid rgba(255, 0, 255, 0.4);
+            box-shadow:
+                0 -10px 40px rgba(255, 0, 255, 0.3),
+                inset 0 0 40px rgba(255, 0, 255, 0.1);
+            transform: translateY(100%);
+            opacity: 0;
+            transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .bottom-dialogue.active {
+            transform: translateY(0);
+            opacity: 1;
+        }
+
+        .bottom-dialogue::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, var(--neon-pink), transparent);
+            animation: dialogue-glow 2s ease-in-out infinite;
+        }
+
+        @keyframes dialogue-glow {
+            0%, 100% { left: -100%; }
+            50% { left: 100%; }
+        }
+
+        .dialogue-label {
+            position: absolute;
+            top: -14px;
+            left: 32px;
+            background: var(--dark-bg);
+            padding: 4px 16px;
+            font-size: 12px;
+            color: var(--neon-pink);
+            border: 1px solid var(--neon-pink);
+            border-radius: 12px;
+            z-index: 10;
+            font-family: 'Orbitron', sans-serif;
+            text-shadow: 0 0 10px var(--neon-pink);
+            white-space: nowrap;
+        }
+
+        .dialogue-content {
+            position: relative;
+            z-index: 1;
+            font-size: 16px;
+            line-height: 1.8;
+            color: #f0f0f0;
+            min-height: 60px;
+        }
+
+        .dialogue-content .cursor {
+            display: inline-block;
+            width: 10px;
+            height: 18px;
+            background: var(--neon-pink);
+            animation: blink 0.8s step-end infinite;
+            margin-left: 4px;
+            box-shadow: 0 0 10px var(--neon-pink);
+        }
+
+        /* 呼吸灯效果 */
+        @keyframes breathe {
+            0%, 100% { opacity: 0.5; }
+            50% { opacity: 1; }
+        }
+
+        .breathing {
+            animation: breathe 2s ease-in-out infinite;
+            color: #aaa;
+        }
+
+        /* 角色光晕效果 */
+        .character-glow {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 300px;
+            height: 300px;
+            background: radial-gradient(circle, rgba(255, 0, 255, 0.2) 0%, transparent 70%);
+            border-radius: 50%;
+            animation: glow-pulse 3s ease-in-out infinite;
+            pointer-events: none;
+        }
+
+        @keyframes glow-pulse {
+            0%, 100% { opacity: 0.5; transform: translate(-50%, -50%) scale(0.8); }
+            50% { opacity: 1; transform: translate(-50%, -50%) scale(1.2); }
+        }
+
+        /* 响应式调整 */
+        @media (max-width: 1200px) {
+            .character-stage {
+                height: 50vh;
+                min-height: 400px;
+            }
+        }
+    </style>
+</head>
+<body class="relative">
+    <!-- 背景网格 -->
+    <div class="cyber-grid"></div>
+
+    <!-- 主容器 -->
+    <div class="relative z-10 container mx-auto px-4 py-6 max-w-[1600px]">
+        <!-- 标题区 -->
+        <header class="text-center mb-6">
+            <h1 class="text-5xl font-black neon-text mb-2" style="font-family: 'Orbitron', sans-serif;">
+                AI 定时任务系统
+            </h1>
+            <p class="text-gray-400 text-sm">
+                CYBERPUNK EDITION // 二次元监督 Agent
+            </p>
+            <div id="connection-status" class="inline-flex items-center mt-4 px-4 py-2 glass-panel text-xs">
+                <span class="status-dot running" id="ws-status"></span>
+                <span id="ws-text">正在连接...</span>
+            </div>
+        </header>
+
+        <!-- 主内容区 - 三栏布局 -->
+        <div class="grid grid-cols-12 gap-4">
+            <!-- 左侧：创建任务面板 -->
+            <div class="col-span-3 space-y-4">
+                <!-- 任务输入 -->
+                <div class="gradient-border p-5">
+                    <div class="scanline"></div>
+                    <h2 class="text-lg font-bold mb-4 flex items-center">
+                        <i data-lucide="terminal" class="w-4 h-4 mr-2"></i>
+                        <span class="neon-text">创建任务</span>
+                    </h2>
+
+                    <div class="space-y-3">
+                        <!-- 任务内容 -->
+                        <div>
+                            <label class="block text-xs text-gray-400 mb-2">任务描述</label>
+                            <textarea
+                                id="task-content"
+                                class="w-full bg-black/50 border border-cyan-500/30 rounded-lg p-3 text-sm focus:border-cyan-400 focus:outline-none transition resize-none"
+                                rows="3"
+                                placeholder="对想对角色说的话..."
+                            ></textarea>
+                        </div>
+
+                        <!-- 倒计时选择 -->
+                        <div>
+                            <label class="block text-xs text-gray-400 mb-2">倒计时</label>
+                            <div class="grid grid-cols-3 gap-1">
+                                <button onclick="setDelay(30)" class="cyber-btn px-2 py-2 rounded text-xs bg-cyan-500/20 border border-cyan-500/50 hover:bg-cyan-500/40 transition">
+                                    30 秒
+                                </button>
+                                <button onclick="setDelay(60)" class="cyber-btn px-2 py-2 rounded text-xs bg-cyan-500/20 border border-cyan-500/50 hover:bg-cyan-500/40 transition">
+                                    1 分
+                                </button>
+                                <button onclick="setDelay(300)" class="cyber-btn px-2 py-2 rounded text-xs bg-cyan-500/20 border border-cyan-500/50 hover:bg-cyan-500/40 transition">
+                                    5 分
+                                </button>
+                            </div>
+                            <div class="mt-2 flex items-center">
+                                <input
+                                    type="number"
+                                    id="custom-delay"
+                                    class="flex-1 bg-black/50 border border-cyan-500/30 rounded-l-lg p-2 text-sm focus:border-cyan-400 focus:outline-none"
+                                    placeholder="自定义"
+                                    min="1"
+                                />
+                                <span class="bg-cyan-500/20 border border-t-0 border-b-0 border-r-cyan-500/50 border-l-0 px-2 py-2 text-xs">秒</span>
+                            </div>
+                        </div>
+
+                        <!-- 角色选择 -->
+                        <div>
+                            <label class="block text-xs text-gray-400 mb-2">选择角色</label>
+                            <div class="grid grid-cols-3 gap-1">
+                                <div class="role-card selected glass-panel p-2 text-center" onclick="selectRole('Makima')" data-role="Makima">
+                                    <div class="text-sm mb-0.5">🔴</div>
+                                    <div class="text-[10px] font-bold">玛奇玛</div>
+                                </div>
+                                <div class="role-card glass-panel p-2 text-center" onclick="selectRole('Yor')" data-role="Yor">
+                                    <div class="text-sm mb-0.5">⚔️</div>
+                                    <div class="text-[10px] font-bold">约尔</div>
+                                </div>
+                                <div class="role-card glass-panel p-2 text-center" onclick="selectRole('Rem')" data-role="Rem">
+                                    <div class="text-sm mb-0.5">💙</div>
+                                    <div class="text-[10px] font-bold">蕾姆</div>
+                                </div>
+                            </div>
+                            <div class="grid grid-cols-3 gap-1 mt-1">
+                                <div class="role-card glass-panel p-2 text-center" onclick="selectRole('Elsa')" data-role="Elsa">
+                                    <div class="text-sm mb-0.5">🔪</div>
+                                    <div class="text-[10px] font-bold">艾尔莎</div>
+                                </div>
+                                <div class="role-card glass-panel p-2 text-center" onclick="selectRole('Makoto')" data-role="Makoto">
+                                    <div class="text-sm mb-0.5">🏊</div>
+                                    <div class="text-[10px] font-bold">真琴</div>
+                                </div>
+                                <div class="role-card glass-panel p-2 text-center" onclick="selectRole('Onodera')" data-role="Onodera">
+                                    <div class="text-sm mb-0.5">🍬</div>
+                                    <div class="text-[10px] font-bold">小野寺</div>
+                                </div>
+                            </div>
+                            <div class="grid grid-cols-3 gap-1 mt-1">
+                                <div class="role-card glass-panel p-2 text-center" onclick="selectRole('Tsugumi')" data-role="Tsugumi">
+                                    <div class="text-sm mb-0.5">🔫</div>
+                                    <div class="text-[10px] font-bold">鸫</div>
+                                </div>
+                                <div class="role-card glass-panel p-2 text-center" onclick="selectRole('Nagisa')" data-role="Nagisa">
+                                    <div class="text-sm mb-0.5">🍡</div>
+                                    <div class="text-[10px] font-bold">古河渚</div>
+                                </div>
+                                <div class="role-card glass-panel p-2 text-center" onclick="selectRole('Random')" data-role="Random">
+                                    <div class="text-sm mb-0.5">🎲</div>
+                                    <div class="text-[10px] font-bold">随机</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 创建按钮 -->
+                        <button
+                            onclick="createTask()"
+                            class="cyber-btn cyber-btn-primary w-full py-3 rounded-lg font-bold text-sm mt-2"
+                        >
+                            <span class="relative z-10 flex items-center justify-center">
+                                <i data-lucide="zap" class="w-4 h-4 mr-2"></i>
+                                启动任务
+                            </span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 系统状态 -->
+                <div class="glass-panel p-3">
+                    <h3 class="text-xs font-bold mb-2 flex items-center">
+                        <i data-lucide="activity" class="w-3 h-3 mr-1"></i>
+                        系统状态
+                    </h3>
+                    <div class="space-y-1.5 text-[10px]">
+                        <div class="flex justify-between">
+                            <span class="text-gray-500">数据库</span>
+                            <span id="db-status" class="text-yellow-500">检测中...</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-gray-500">AI API</span>
+                            <span id="api-status" class="text-yellow-500">检测中...</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-gray-500">WebSocket</span>
+                            <span id="ws-connect-status" class="text-yellow-500">连接中...</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 中间：角色核心区（大立绘 + 置底对话框） -->
+            <div class="col-span-6">
+                <div class="character-stage glass-pink-panel" id="character-stage">
+                    <!-- 角色光晕背景 -->
+                    <div class="character-glow" id="character-glow" style="display: none;"></div>
+
+                    <!-- 立绘容器 -->
+                    <div class="character-portrait-container" id="character-portrait-container">
+                        <div class="placeholder" id="character-placeholder">👤</div>
+                        <img id="character-img" src="" alt="角色立绘" style="display: none;" onerror="handleImageError(this)">
+                    </div>
+
+                    <!-- 置底浮动对话框 -->
+                    <div class="bottom-dialogue" id="bottom-dialogue">
+                        <span class="dialogue-label" id="dialogue-label">等待指令中...</span>
+                        <div class="dialogue-content" id="dialogue-content">
+                            <span class="breathing">等待角色响应...</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 右侧：任务列表 + 系统日志 -->
+            <div class="col-span-3 space-y-4">
+                <!-- 任务列表 -->
+                <div class="glass-panel p-4" style="height: calc(50vh - 80px); min-height: 300px;">
+                    <h2 class="text-lg font-bold mb-3 flex items-center">
+                        <i data-lucide="clock" class="w-4 h-4 mr-2"></i>
+                        <span class="neon-text">任务列表</span>
+                    </h2>
+                    <div id="task-list" class="space-y-2 h-[calc(100%-40px)] overflow-y-auto">
+                        <div class="text-center text-gray-500 py-8 text-xs">暂无任务</div>
+                    </div>
+                </div>
+
+                <!-- 系统日志 -->
+                <div class="glass-panel p-4" style="height: calc(50vh - 80px); min-height: 300px;">
+                    <h2 class="text-lg font-bold mb-3 flex items-center">
+                        <i data-lucide="message-square" class="w-4 h-4 mr-2"></i>
+                        <span class="neon-text-pink">系统日志</span>
+                    </h2>
+                    <div id="terminal" class="terminal h-[calc(100%-40px)]">
+                        <div class="terminal-line system">
+                            <span class="cursor-blink">▌</span> 系统初始化中...
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 底部 -->
+        <footer class="text-center mt-6 text-gray-600 text-[10px]">
+            <p>POWERED BY DASHSCOPE API // FASTAPI // WEBSOCKET</p>
+        </footer>
+    </div>
+
+    <script>
+        // 全局状态
+        let selectedRole = 'Makima';
+        let currentDelay = 60;
+        let ws = null;
+        let reconnectAttempts = 0;
+        const MAX_RECONNECT_ATTEMPTS = 5;
+        let isTyping = false;
+
+        // 页面可见性变化时清除缓存
+        if (window.performance && window.performance.navigation.type === window.performance.navigation.TYPE_BACK_FORWARD) {
+            // 浏览器后退/前进时刷新
+            window.location.reload();
+        }
+
+        // 角色中文名映射
+        const ROLE_NAMES = {
+            'Makima': '玛奇玛',
+            'Yor': '约尔',
+            'Rem': '蕾姆',
+            'Elsa': '艾尔莎',
+            'Makoto': '真琴',
+            'Onodera': '小野寺',
+            'Tsugumi': '鸫',
+            'Nagisa': '古河渚',
+            'Random': '随机'
+        };
+
+        // 初始化 Lucide 图标
+        lucide.createIcons();
+
+        // 设置延迟时间
+        function setDelay(seconds) {
+            currentDelay = seconds;
+            document.getElementById('custom-delay').value = '';
+            terminalLog(`倒计时设置为 ${seconds} 秒`, 'system');
+        }
+
+        // 选择角色
+        function selectRole(role) {
+            selectedRole = role;
+            document.querySelectorAll('.role-card').forEach(card => {
+                card.classList.remove('selected');
+                if (card.dataset.role === role) {
+                    card.classList.add('selected');
+                }
+            });
+            terminalLog(`已选择角色：${ROLE_NAMES[role] || role}`, 'system');
+        }
+
+        // 终端日志输出
+        function terminalLog(message, type = 'system') {
+            const terminal = document.getElementById('terminal');
+            const line = document.createElement('div');
+            line.className = `terminal-line ${type}`;
+
+            const timestamp = new Date().toLocaleTimeString('zh-CN', { hour12: false });
+            const prefix = {
+                system: '[SYS]',
+                user: '[YOU]',
+                ai: '[AI]',
+                error: '[ERR]',
+                success: '[OK]'
+            }[type] || '[SYS]';
+
+            line.innerHTML = `<span class="text-gray-600">[${timestamp}]</span> ${prefix} ${message}`;
+            terminal.appendChild(line);
+            terminal.scrollTop = terminal.scrollHeight;
+        }
+
+        // 逐字显示 AI 回复（终端）
+        async function typeWriter(text, role) {
+            const terminal = document.getElementById('terminal');
+            const line = document.createElement('div');
+            line.className = 'terminal-line ai';
+
+            const timestamp = new Date().toLocaleTimeString('zh-CN', { hour12: false });
+            line.innerHTML = `<span class="text-gray-600">[${timestamp}]</span> [${ROLE_NAMES[role] || role}] <span class="typing-content"></span>`;
+            terminal.appendChild(line);
+
+            const contentSpan = line.querySelector('.typing-content');
+            for (let i = 0; i < text.length; i++) {
+                contentSpan.textContent += text[i];
+                terminal.scrollTop = terminal.scrollHeight;
+                await new Promise(resolve => setTimeout(resolve, 30));
+            }
+        }
+
+        // 置底对话框打字机效果
+        async function showDialogue(text, role) {
+            const dialogueContent = document.getElementById('dialogue-content');
+            const dialogueLabel = document.getElementById('dialogue-label');
+            const bottomDialogue = document.getElementById('bottom-dialogue');
+            const characterStage = document.getElementById('character-stage');
+            const characterGlow = document.getElementById('character-glow');
+
+            // 激活状态
+            bottomDialogue.classList.add('active');
+            characterStage.classList.add('active');
+            characterGlow.style.display = 'block';
+
+            // 更新标签
+            dialogueLabel.textContent = `${ROLE_NAMES[role] || role} 正在说话...`;
+
+            // 清空并添加光标
+            dialogueContent.innerHTML = '';
+            const cursor = document.createElement('span');
+            cursor.className = 'cursor';
+            dialogueContent.appendChild(cursor);
+
+            // 逐字显示
+            isTyping = true;
+            for (let i = 0; i < text.length; i++) {
+                if (!isTyping) break;
+                const char = document.createTextNode(text[i]);
+                dialogueContent.insertBefore(char, cursor);
+                await new Promise(resolve => setTimeout(resolve, 50));
+            }
+
+            isTyping = false;
+            dialogueLabel.textContent = `${ROLE_NAMES[role] || role}`;
+        }
+
+        // 图片加载失败处理
+        function handleImageError(img) {
+            img.style.display = 'none';
+            document.getElementById('character-placeholder').style.display = 'block';
+            console.log('角色图片加载失败，显示占位符');
+        }
+
+        // 设置角色立绘
+        function setCharacterPortrait(role) {
+            const img = document.getElementById('character-img');
+            const placeholder = document.getElementById('character-placeholder');
+            const characterStage = document.getElementById('character-stage');
+
+            // 尝试加载图片 - 添加时间戳参数打破缓存
+            const timestamp = new Date().getTime();
+            img.src = `/static/images/${role}.png?t=${timestamp}`;
+            img.style.display = 'block';
+            placeholder.style.display = 'none';
+
+            // 激活舞台效果
+            characterStage.classList.add('active');
+        }
+
+        // 重置角色互动区
+        function resetCharacterStage() {
+            const bottomDialogue = document.getElementById('bottom-dialogue');
+            const characterStage = document.getElementById('character-stage');
+            const dialogueContent = document.getElementById('dialogue-content');
+            const dialogueLabel = document.getElementById('dialogue-label');
+            const characterGlow = document.getElementById('character-glow');
+
+            bottomDialogue.classList.remove('active');
+            characterStage.classList.remove('active');
+            characterGlow.style.display = 'none';
+            dialogueLabel.textContent = '等待指令中...';
+            dialogueContent.innerHTML = '<span class="breathing">等待角色响应...</span>';
+        }
+
+        // WebSocket 连接
+        function connectWebSocket() {
+            const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+            const wsUrl = `${protocol}//${window.location.host}/ws/tasks`;
+
+            ws = new WebSocket(wsUrl);
+
+            ws.onopen = () => {
+                terminalLog('WebSocket 连接成功', 'success');
+                updateConnectionStatus('connected');
+                reconnectAttempts = 0;
+                loadTasks();
+            };
+
+            ws.onclose = () => {
+                terminalLog('WebSocket 连接断开', 'error');
+                updateConnectionStatus('disconnected');
+
+                // 尝试重连
+                if (reconnectAttempts < MAX_RECONNECT_ATTEMPTS) {
+                    reconnectAttempts++;
+                    terminalLog(`尝试重连 (${reconnectAttempts}/${MAX_RECONNECT_ATTEMPTS})...`, 'system');
+                    setTimeout(connectWebSocket, 2000 * reconnectAttempts);
+                }
+            };
+
+            ws.onerror = (error) => {
+                console.error('WebSocket 错误:', error);
+                terminalLog('WebSocket 连接错误', 'error');
+            };
+
+            ws.onmessage = (event) => {
+                const data = JSON.parse(event.data);
+                handleWebSocketMessage(data);
+            };
+        }
+
+        // 处理 WebSocket 消息
+        function handleWebSocketMessage(data) {
+            console.log('收到消息:', data);
+
+            switch (data.type) {
+                case 'task_created':
+                    terminalLog(`新任务已创建：${data.task.content}`, 'success');
+                    resetCharacterStage();
+                    loadTasks();
+                    break;
+
+                case 'task_started':
+                    terminalLog(`任务 ${data.task_id} 开始执行`, 'system');
+                    loadTasks();
+                    break;
+
+                case 'ai_thinking':
+                    terminalLog(`${ROLE_NAMES[data.role] || data.role} 正在思考...`, 'system');
+                    // 设置立绘
+                    setCharacterPortrait(data.role);
+                    // 显示思考状态
+                    const dialogueLabel = document.getElementById('dialogue-label');
+                    const dialogueContent = document.getElementById('dialogue-content');
+                    const bottomDialogue = document.getElementById('bottom-dialogue');
+                    const characterGlow = document.getElementById('character-glow');
+
+                    dialogueLabel.textContent = `${ROLE_NAMES[data.role] || data.role} 思考中...`;
+                    dialogueContent.innerHTML = '<span class="breathing">正在组织语言...</span>';
+                    bottomDialogue.classList.add('active');
+                    characterGlow.style.display = 'block';
+                    break;
+
+                case 'ai_response':
+                    terminalLog(`收到 ${ROLE_NAMES[data.role] || data.role} 的回复`, 'success');
+                    // 显示对话框打字机效果
+                    showDialogue(data.content, data.role);
+                    // 终端也显示
+                    typeWriter(data.content, data.role);
+                    loadTasks();
+                    break;
+
+                case 'task_deleted':
+                    terminalLog(`任务 ${data.task_id} 已删除`, 'system');
+                    loadTasks();
+                    break;
+
+                default:
+                    console.log('未知消息类型:', data.type);
+            }
+        }
+
+        // 更新连接状态显示
+        function updateConnectionStatus(status) {
+            const wsStatus = document.getElementById('ws-status');
+            const wsText = document.getElementById('ws-text');
+            const wsConnectStatus = document.getElementById('ws-connect-status');
+
+            if (status === 'connected') {
+                wsStatus.className = 'status-dot completed';
+                wsText.textContent = '已连接';
+                wsConnectStatus.textContent = '已连接';
+                wsConnectStatus.className = 'text-green-400';
+            } else {
+                wsStatus.className = 'status-dot failed';
+                wsText.textContent = '已断开';
+                wsConnectStatus.textContent = '已断开';
+                wsConnectStatus.className = 'text-red-400';
+            }
+        }
+
+        // 加载任务列表
+        async function loadTasks() {
+            try {
+                const response = await fetch('/api/tasks');
+                const tasks = await response.json();
+                renderTasks(tasks);
+            } catch (error) {
+                console.error('加载任务失败:', error);
+            }
+        }
+
+        // 渲染任务列表
+        function renderTasks(tasks) {
+            const taskList = document.getElementById('task-list');
+
+            if (tasks.length === 0) {
+                taskList.innerHTML = '<div class="text-center text-gray-500 py-8 text-xs">暂无任务</div>';
+                return;
+            }
+
+            taskList.innerHTML = tasks.map(task => {
+                const targetTime = new Date(task.target_time);
+                const now = new Date();
+                const remaining = Math.max(0, Math.floor((targetTime - now) / 1000));
+
+                const statusLabels = {
+                    pending: '等待中',
+                    running: '执行中',
+                    completed: '已完成',
+                    failed: '失败'
+                };
+
+                return `
+                    <div class="task-card glass-panel p-3" data-task-id="${task.id}">
+                        <div class="flex justify-between items-start mb-2">
+                            <div class="flex items-center">
+                                <span class="status-dot ${task.status}"></span>
+                                <span class="text-[10px] font-bold">${ROLE_NAMES[task.role] || task.role}</span>
+                            </div>
+                            <span class="text-[10px] text-gray-400">${statusLabels[task.status] || task.status}</span>
+                        </div>
+                        <p class="text-xs mb-2 line-clamp-2">${task.content}</p>
+                        <div class="countdown-bar mb-2">
+                            <div class="countdown-progress" style="width: ${task.status === 'completed' ? 100 : 0}%"></div>
+                        </div>
+                        <div class="flex justify-between items-center text-[10px] text-gray-500">
+                            <span>剩余：${formatTime(remaining)}</span>
+                            ${task.status === 'pending' ? `
+                                <button onclick="deleteTask(${task.id})" class="cyber-btn cyber-btn-danger px-1.5 py-0.5 rounded text-[9px]">
+                                    删除
+                                </button>
+                            ` : ''}
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            lucide.createIcons();
+        }
+
+        // 格式化时间
+        function formatTime(seconds) {
+            if (seconds < 60) return `${seconds} 秒`;
+            const mins = Math.floor(seconds / 60);
+            const secs = seconds % 60;
+            return `${mins}分${secs}秒`;
+        }
+
+        // 创建任务
+        async function createTask() {
+            const content = document.getElementById('task-content').value.trim();
+            if (!content) {
+                terminalLog('请输入任务内容', 'error');
+                return;
+            }
+
+            // 获取自定义延迟
+            const customDelay = document.getElementById('custom-delay').value;
+            const delay = customDelay ? parseInt(customDelay) : currentDelay;
+
+            if (delay < 1) {
+                terminalLog('倒计时时间必须大于 0', 'error');
+                return;
+            }
+
+            // 调试日志：输出当前选择的角色
+            console.log('[DEBUG] 创建任务 - selectedRole:', selectedRole);
+            terminalLog(`当前选择角色：${ROLE_NAMES[selectedRole] || selectedRole}`, 'system');
+
+            try {
+                const response = await fetch('/api/tasks', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        content,
+                        role: selectedRole,
+                        delay_seconds: delay
+                    })
+                });
+
+                if (response.ok) {
+                    const task = await response.json();
+                    terminalLog(`任务已创建，ID: ${task.id}`, 'success');
+                    document.getElementById('task-content').value = '';
+                    // 重置互动区
+                    resetCharacterStage();
+                } else {
+                    const error = await response.json();
+                    terminalLog(`创建失败：${error.detail}`, 'error');
+                }
+            } catch (error) {
+                terminalLog(`网络错误：${error.message}`, 'error');
+            }
+        }
+
+        // 删除任务
+        async function deleteTask(taskId) {
+            try {
+                const response = await fetch(`/api/tasks/${taskId}`, {
+                    method: 'DELETE'
+                });
+
+                if (response.ok) {
+                    terminalLog(`任务 ${taskId} 已删除`, 'success');
+                } else {
+                    terminalLog(`删除失败`, 'error');
+                }
+            } catch (error) {
+                terminalLog(`网络错误：${error.message}`, 'error');
+            }
+        }
+
+        // 检查系统健康状态
+        async function checkHealth() {
+            try {
+                const response = await fetch('/api/health');
+                const health = await response.json();
+
+                const dbStatus = document.getElementById('db-status');
+                const apiStatus = document.getElementById('api-status');
+
+                if (health.database === 'connected') {
+                    dbStatus.textContent = '正常';
+                    dbStatus.className = 'text-green-400';
+                } else {
+                    dbStatus.textContent = '断开';
+                    dbStatus.className = 'text-red-400';
+                }
+
+                if (health.ai_api === 'connected') {
+                    apiStatus.textContent = '正常';
+                    apiStatus.className = 'text-green-400';
+                } else {
+                    apiStatus.textContent = '断开';
+                    apiStatus.className = 'text-red-400';
+                }
+            } catch (error) {
+                console.error('健康检查失败:', error);
+            }
+        }
+
+        // 页面加载后初始化
+        document.addEventListener('DOMContentLoaded', () => {
+            terminalLog('系统启动中...', 'system');
+            connectWebSocket();
+            checkHealth();
+
+            // 输出当前默认角色
+            console.log('[DEBUG] 页面加载 - 默认 selectedRole:', selectedRole);
+
+            // 定期刷新任务列表（每 5 秒）
+            setInterval(() => {
+                loadTasks();
+            }, 5000);
+        });
+    </script>
+</body>
+</html>

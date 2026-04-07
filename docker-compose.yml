@@ -1,0 +1,72 @@
+# AI 定时任务 Agent 系统 - Docker Compose 配置
+# 包含应用服务、MySQL 数据库
+
+services:
+  # MySQL 数据库服务
+  mysql:
+    image: mysql:8.0
+    container_name: agent-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:-AgentSystem2026!}
+      MYSQL_DATABASE: ${DB_NAME:-agent_system}
+      MYSQL_USER: ${DB_USER:-agentuser}
+      MYSQL_PASSWORD: ${DB_PASSWORD:-AgentSystem2026!}
+    ports:
+      - "${DB_PORT:-3306}:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./mysql-init:/docker-entrypoint-initdb.d:ro
+    networks:
+      - agent-network
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # FastAPI 应用服务
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: agent-app
+    restart: unless-stopped
+    ports:
+      - "${SERVER_PORT:-3000}:3000"
+    environment:
+      # 数据库配置（连接到 Docker 网络内的 MySQL）
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_USER: ${DB_USER:-agentuser}
+      DB_PASSWORD: ${DB_PASSWORD:-AgentSystem2026!}
+      DB_NAME: ${DB_NAME:-agent_system}
+      # DashScope AI 配置
+      DASHSCOPE_API_KEY: ${DASHSCOPE_API_KEY}
+      DASHSCOPE_BASE_URL: ${DASHSCOPE_BASE_URL:-https://coding.dashscope.aliyuncs.com/v1}
+      DASHSCOPE_MODEL: ${DASHSCOPE_MODEL:-qwen-plus}
+      # 服务器配置
+      HOST: 0.0.0.0
+      PORT: 3000
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - agent-network
+    volumes:
+      - ./static:/app/static:ro
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000/api/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+# 网络配置
+networks:
+  agent-network:
+    driver: bridge
+
+# 数据卷
+volumes:
+  mysql_data:
+    driver: local

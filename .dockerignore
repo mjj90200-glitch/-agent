@@ -1,0 +1,18 @@
+# Docker 忽略文件
+.git
+.gitignore
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.env
+.env.local
+*.log
+.idea/
+.vscode/
+*.md
+!README.md
+tests/
+test_*.py
+debug_agent.log
